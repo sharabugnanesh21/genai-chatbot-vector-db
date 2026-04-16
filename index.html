@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenAI RAG Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #1e1e1e;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: #252526;
+            border: 2px solid #3c3c3c;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 800px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #3c3c3c;
+            padding-bottom: 15px;
+        }
+
+        .header h1 {
+            color: #da7756;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .upload-section {
+            background: #1e1e1e;
+            border: 2px solid #3c3c3c;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .upload-label {
+            color: #d4d4d4;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .upload-area {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="file"] {
+            flex: 1;
+            padding: 10px;
+            background: #252526;
+            border: 2px solid #3c3c3c;
+            border-radius: 6px;
+            color: #d4d4d4;
+            cursor: pointer;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #da7756;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #c96647;
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .docs-section {
+            background: #1e1e1e;
+            border: 2px solid #3c3c3c;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .docs-label {
+            color: #d4d4d4;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .doc-item {
+            background: #252526;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            color: #d4d4d4;
+            border-left: 3px solid #da7756;
+        }
+
+        .doc-item strong {
+            color: #da7756;
+        }
+
+        .chat-box {
+            flex: 1;
+            background: #1e1e1e;
+            border: 2px solid #3c3c3c;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message {
+            margin-bottom: 12px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            word-wrap: break-word;
+            line-height: 1.5;
+        }
+
+        .user-message {
+            background: #da7756;
+            color: white;
+            align-self: flex-end;
+            max-width: 80%;
+        }
+
+        .bot-message {
+            background: #3c3c3c;
+            color: #d4d4d4;
+            align-self: flex-start;
+            max-width: 80%;
+        }
+
+        .empty-message {
+            color: #808080;
+            font-style: italic;
+            text-align: center;
+            align-self: center;
+        }
+
+        .input-section {
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #3c3c3c;
+            border-radius: 8px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-size: 14px;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #da7756;
+        }
+
+        .send-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .send-buttons button {
+            flex: 1;
+        }
+
+        .status {
+            color: #999;
+            font-size: 12px;
+            text-align: center;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 GenAI RAG Chatbot</h1>
+            <p style="color: #999; font-size: 12px;">Upload documents and ask questions about them</p>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="upload-section">
+            <label class="upload-label">Upload Document (TXT)</label>
+            <div class="upload-area">
+                <input type="file" id="fileInput" accept=".txt,.pdf">
+                <button onclick="uploadFile()">Upload</button>
+            </div>
+        </div>
+
+        <!-- Documents List -->
+        <div class="docs-section">
+            <div class="docs-label">📚 Uploaded Documents</div>
+            <div id="docsList">
+                <div style="color: #808080; font-style: italic;">No documents uploaded yet</div>
+            </div>
+        </div>
+
+        <!-- Chat Box -->
+        <div class="chat-box" id="chatBox">
+            <div class="message empty-message">Upload a document and ask questions!</div>
+        </div>
+
+        <!-- Input Section -->
+        <div class="input-section">
+            <input
+                type="text"
+                id="query"
+                placeholder="Ask a question about the document..."
+                onkeypress="handleKeyPress(event)"
+            >
+        </div>
+
+        <div class="send-buttons">
+            <button onclick="sendQuestion()">📤 Send</button>
+            <button onclick="sendQuestionStream()">📡 Stream</button>
+        </div>
+
+        <div class="status" id="status"></div>
+    </div>
+
+    <script>
+        let currentDocId = null;
+        let documents = [];
+
+        // Load documents on startup
+        async function loadDocuments() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/v1/rag/documents');
+                const data = await response.json();
+                documents = data.documents;
+                renderDocuments();
+            } catch (error) {
+                console.error('Error loading documents:', error);
+            }
+        }
+
+        // Render documents list
+        function renderDocuments() {
+            const docsList = document.getElementById('docsList');
+
+            if (documents.length === 0) {
+                docsList.innerHTML = '<div style="color: #808080; font-style: italic;">No documents uploaded yet</div>';
+                return;
+            }
+
+            docsList.innerHTML = documents.map(doc => `
+                <div class="doc-item">
+                    <strong>${doc.name}</strong> (${doc.chunks} chunks)
+                    <button onclick="selectDocument('${doc.doc_id}')" style="float: right; padding: 4px 8px; font-size: 12px;">Select</button>
+                </div>
+            `).join('');
+        }
+
+        // Select document
+        function selectDocument(docId) {
+            currentDocId = docId;
+            updateStatus(`Document selected: ${docId}`);
+        }
+
+        // Upload file
+        async function uploadFile() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                alert('Select a file first');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/v1/rag/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                currentDocId = data.doc_id;
+                fileInput.value = '';
+
+                loadDocuments();
+                updateStatus(`Uploaded: ${data.name} (${data.chunks} chunks)`);
+                clearChat();
+            } catch (error) {
+                alert('Error uploading file: ' + error.message);
+            }
+        }
+
+        // Send question
+        async function sendQuestion() {
+            if (!currentDocId) {
+                alert('Select a document first');
+                return;
+            }
+
+            const query = document.getElementById('query').value.trim();
+            if (!query) return;
+
+            addMessageToUI('User', query);
+            document.getElementById('query').value = '';
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/v1/rag/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        doc_id: currentDocId,
+                        query: query
+                    })
+                });
+
+                const data = await response.json();
+                addMessageToUI('Bot', data.response);
+            } catch (error) {
+                addMessageToUI('Bot', 'Error: ' + error.message);
+            }
+        }
+
+        // Send question (streaming)
+        async function sendQuestionStream() {
+            if (!currentDocId) {
+                alert('Select a document first');
+                return;
+            }
+
+            const query = document.getElementById('query').value.trim();
+            if (!query) return;
+
+            addMessageToUI('User', query);
+            document.getElementById('query').value = '';
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/v1/rag/chat/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        doc_id: currentDocId,
+                        query: query
+                    })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                const botMessageDiv = document.createElement('div');
+                botMessageDiv.className = 'message bot-message';
+                document.getElementById('chatBox').appendChild(botMessageDiv);
+
+                let fullText = '';
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const text = decoder.decode(value);
+                    fullText += text;
+                    botMessageDiv.textContent = fullText;
+                    document.getElementById('chatBox').scrollTop = document.getElementById('chatBox').scrollHeight;
+                }
+            } catch (error) {
+                addMessageToUI('Bot', 'Error: ' + error.message);
+            }
+        }
+
+        // Add message to chat
+        function addMessageToUI(role, content) {
+            const chatBox = document.getElementById('chatBox');
+
+            const emptyMsg = chatBox.querySelector('.empty-message');
+            if (emptyMsg) emptyMsg.remove();
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role === 'User' ? 'user-message' : 'bot-message'}`;
+            messageDiv.textContent = content;
+
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // Clear chat
+        function clearChat() {
+            document.getElementById('chatBox').innerHTML = '<div class="message empty-message">Ready to answer questions!</div>';
+        }
+
+        // Update status
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+
+        // Handle enter key
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendQuestionStream();
+            }
+        }
+
+        // Load documents on startup
+        window.onload = () => {
+            loadDocuments();
+        };
+    </script>
+</body>
+</html>
